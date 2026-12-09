@@ -38,13 +38,10 @@ class MBDirectionsService: MPExternalDirectionsService {
             URLQueryItem(name: "access_token", value: accessToken),
         ]
 
-        let dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
-
         if let arrivalTime = config.arrival {
-            urlComponents.queryItems?.append(URLQueryItem(name: "arrive_by", value: dateFormatter.string(from: arrivalTime)))
+            urlComponents.queryItems?.append(URLQueryItem(name: "arrive_by", value: Self.mapboxTime(arrivalTime)))
         } else if let departureTime = config.departure {
-            urlComponents.queryItems?.append(URLQueryItem(name: "depart_at", value: dateFormatter.string(from: departureTime)))
+            urlComponents.queryItems?.append(URLQueryItem(name: "depart_at", value: Self.mapboxTime(departureTime)))
         }
 
         guard let url = urlComponents.url else {
@@ -67,6 +64,21 @@ class MBDirectionsService: MPExternalDirectionsService {
             MPLog.mapbox.error("Failed deserialize the response from the Mapbox Directions API! \(error)")
             throw MPError.directionsRouteNotFound
         }
+    }
+}
+
+extension MBDirectionsService {
+    /// `date` as Mapbox takes `arrive_by` and `depart_at`: `YYYY-MM-DDThh:mm:ssZ`, in UTC.
+    ///
+    /// The time is sent in UTC, not as a local time without a zone: Mapbox reads a time without a zone as local at the
+    /// route's origin, which is the device's local time only when the device is in the venue's time zone. The ISO 8601
+    /// formatter always writes the Gregorian calendar in ASCII digits, where a `DateFormatter` without a locale follows
+    /// the device (a Buddhist year on a Thai device, a Hijri date in Arabic-Indic digits on a Saudi one).
+    static func mapboxTime(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter.string(from: date)
     }
 }
 

@@ -85,12 +85,16 @@ final class MBTileProvider {
     }
 
     private func updateOnMain() {
+        guard let desired = desiredConfiguration() else {
+            removeTiles()
+            return
+        }
         /// Independent steps with independent error handling: the layer still needs its
         /// source, fade and opacity applied even when re-configuring the source failed.
         /// Sharing one `do` block meant a single throw in the source step skipped the layer
         /// step entirely.
         do {
-            try updateSource()
+            try updateSource(desired)
         } catch {
             MPLog.mapbox.error("Error updating tile source: \(error.localizedDescription)")
         }
@@ -146,11 +150,14 @@ final class MBTileProvider {
     /// the floor plan disappears — whereas staying on the online template lets Mapbox keep drawing
     /// the tiles it already holds in its own cache, which is what a device losing its network
     /// should show.
-    private func desiredConfiguration() -> (url: String, tileSize: Double, volatile: Bool) {
-        guard isConnected() == false, _tileProvider.hasOfflineTiles() else {
-            return (_tileProvider.templateUrl(), _tileProvider.tileSize(), false)
+    ///
+    /// Offline packages cover the dataset, including tiled neighbors of a tileless venue.
+    private func desiredConfiguration() -> (url: String, tileSize: Double, volatile: Bool)? {
+        if isConnected() == false, _tileProvider.hasOfflineTiles() {
+            return (_tileProvider.offlineTemplateUrl(), 256, true)
         }
-        return (_tileProvider.offlineTemplateUrl(), 256, true)
+        guard let onlineTemplate = _tileProvider.templateUrl() else { return nil }
+        return (onlineTemplate, _tileProvider.tileSize(), false)
     }
 
     /// The offline template is a `file:` URL by construction — see `MPTileProvider`'s
@@ -199,8 +206,24 @@ final class MBTileProvider {
         try map.addSource(rasterSource)
     }
 
-    private func updateSource() throws {
-        let desired = desiredConfiguration()
+    /// Takes off the tile layer and source a previous venue left, so a venue without tiles requests none
+    /// (SPEX-3065). The layer goes first: Mapbox refuses to remove a source a layer still references.
+    /// The next tiled venue's provider adds both back (`addMapsIndoorsLayers()` in `init`, then `updateLayer()`).
+    private func removeTiles() {
+        guard let map = mapView?.mapboxMap else { return }
+        do {
+            if map.layerExists(withId: Constants.LayerIDs.tileLayer) {
+                try map.removeLayer(withId: Constants.LayerIDs.tileLayer)
+            }
+            if map.sourceExists(withId: Constants.SourceIDs.tileSource) {
+                try map.removeSource(withId: Constants.SourceIDs.tileSource)
+            }
+        } catch {
+            MPLog.mapbox.error("Error removing tile layer: \(error.localizedDescription)")
+        }
+    }
+
+    private func updateSource(_ desired: (url: String, tileSize: Double, volatile: Bool)) throws {
         rasterSource.tiles = [desired.url]
         rasterSource.tileSize = desired.tileSize
         rasterSource.volatile = desired.volatile
@@ -259,6 +282,9 @@ final class MBTileProvider {
     }
 
     private func updateLayer() throws {
+        if let map = mapView?.mapboxMap, map.layerExists(withId: Constants.LayerIDs.tileLayer) == false {
+            try addTileLayer(on: map)
+        }
         ensureTileLayerIsRasterLayer()
         positionTileLayerBelowPolygons()
 

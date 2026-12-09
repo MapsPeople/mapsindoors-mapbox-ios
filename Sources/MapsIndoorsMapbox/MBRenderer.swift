@@ -1148,6 +1148,12 @@ class MBRenderer {
             features3DModels.append(contentsOf: x.5)
         }
 
+        // Equal sort keys use source order; keep overlapping clusters stable across emissions.
+        featuresNonCollision.sort { lhs, rhs in
+            guard case .string(let lhsID) = lhs.identifier, case .string(let rhsID) = rhs.identifier else { return false }
+            return lhsID < rhsID
+        }
+
         let elapsedTimeInNanoSec = DispatchTime.now().uptimeNanoseconds - startTime.uptimeNanoseconds
         let elapsedTimeInMilliSec = Double(elapsedTimeInNanoSec) / 1_000_000
         MPLog.mapbox.measure("ViewModels to Features", timeMs: elapsedTimeInMilliSec)

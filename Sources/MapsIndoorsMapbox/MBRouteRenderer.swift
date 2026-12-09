@@ -646,7 +646,17 @@ final class MBRouteRenderer: MPRouteRenderer {
     private func moveCameraOnMain(points path: [CLLocationCoordinate2D], animate: Bool, durationMs: Int, tilt: Float, fitMode: MPCameraViewFitMode, padding: UIEdgeInsets, maxZoom: Double?) {
         guard let mapView, path.count >= 2 else { return }
 
-        let bounds = MPGeoBounds(points: path).adjustedTo(maxZoom: maxZoom, mapViewHeight: Double(mapView.frame.width), mapViewWidth: Double(mapView.frame.width))
+        // The cap is sized for the area the route is fitted into, the view less the padding, not the whole view. The
+        // padding is never zero on a phone: the directions renderer adds the safe-area insets and the map padding to it
+        // whenever the provider doesn't pad the map itself, as Mapbox doesn't. Sized by the whole view, a capped fit on
+        // a notched iPhone landed below the cap, and further below it under a bottom sheet. At least a point each way,
+        // so padding as large as the view can't size it at zero. Worked out from the insets rather than with
+        // `inset(by:)`, whose width and height read a negative size as positive, so padding larger than the view
+        // would otherwise size the box by the overshoot.
+        let bounds = MPGeoBounds(points: path).adjustedTo(
+            maxZoom: maxZoom,
+            mapViewHeight: Double(max(mapView.bounds.height - padding.top - padding.bottom, 1)),
+            mapViewWidth: Double(max(mapView.bounds.width - padding.left - padding.right, 1)))
         // A fixed bearing or tilt wins over the fit mode's, so the zoom fits the route as it will be seen
         // rather than being turned to the fixed bearing once it has landed. The camera bounds hold a fixed
         // tilt as their pitch range, so their maximum is the steepest pitch to fit for.

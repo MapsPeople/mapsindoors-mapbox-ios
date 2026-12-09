@@ -27,10 +27,10 @@ extension Constants {
         LayerIDs.baseLineLayer: "middle",
         LayerIDs.animatedLineLayer: "middle",
         LayerIDs.stampLayer: "middle",
-        LayerIDs.model3DLayer: "middle",
         LayerIDs.wallExtrusionLayer: "middle",
         LayerIDs.featureExtrusionLayer: "middle",
         LayerIDs.model2DElevatedLayer: "middle",
+        LayerIDs.model3DLayer: "middle",
         LayerIDs.markerLayer: "middle",
         LayerIDs.markerNoCollisionLayer: "middle",
         LayerIDs.graphicLabelsLayer: "middle",
@@ -55,8 +55,9 @@ extension MapboxMap {
         // Flat Labels
         let flatLabelsLayer = SymbolLayer(id: Constants.LayerIDs.flatLabelsLayer, source: Constants.SourceIDs.geoJsonSource)
 
-        // Graphic Labels
-        let graphicLabelsLayer = SymbolLayer(id: Constants.LayerIDs.graphicLabelsLayer, source: Constants.SourceIDs.geoJsonSource)
+        // Graphic Labels. The producer makes them non-collidable, so the renderer sends them to the no-collision source
+        // (SPEX-3064). The layer allows overlap, so it draws them all; it still places them, so markers below give way.
+        let graphicLabelsLayer = SymbolLayer(id: Constants.LayerIDs.graphicLabelsLayer, source: Constants.SourceIDs.geoJsonNoCollisionSource)
 
         // Markers
         let markerLayer = SymbolLayer(id: Constants.LayerIDs.markerLayer, source: Constants.SourceIDs.geoJsonSource)
@@ -107,10 +108,11 @@ extension MapboxMap {
                 routeBaseLayer,
                 routeAnimatedLayer,
                 routeStampLayer,
-                model3DLayer,
                 wallExtrusionLayer,
                 featureExtrusionLayer,
                 model2DElevatedLayer,
+                // Above every 2D model, so a 3D model is never hidden by one (SPEX-3045).
+                model3DLayer,
                 markerLayer,
                 markerNonCollisionlayer,
                 graphicLabelsLayer,

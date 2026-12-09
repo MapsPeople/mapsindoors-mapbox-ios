@@ -3,7 +3,7 @@
 
 import PackageDescription
 
-let mapsindoorsVersion = Version("4.26.0")
+let mapsindoorsVersion = Version("4.26.1")
 
 let package = Package(
     name: "MapsIndoorsMapbox",
